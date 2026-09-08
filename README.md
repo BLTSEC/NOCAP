@@ -1,7 +1,7 @@
 # NOCAP
 
 <p align="center">
-  <img src="assets/nocap.jpg" alt="NOCAP banner" width="100%">
+  <img src="assets/nocap.jpg?v=20260908" alt="NOCAP banner" width="100%">
 </p>
 
 <p align="center">
