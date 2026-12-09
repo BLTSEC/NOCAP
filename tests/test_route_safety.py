@@ -230,3 +230,95 @@ def test_grab_rejects_symlinked_prefix(prefix, message, linked, tmp_path, monkey
 
     assert message in capsys.readouterr().err
     assert not list(linked.rglob("*.txt"))
+
+
+# --- the whole route, workspace to capture directory ---------------------
+
+
+@pytest.fixture
+def ws_links(workspace):
+    (workspace / "target" / ".nocap" / "records").mkdir(parents=True)
+    (workspace / "sneaky").symlink_to("target/.nocap")
+    (workspace / "via").symlink_to("target")
+    return workspace
+
+
+@pytest.mark.parametrize("target", ["sneaky", "via/.nocap"])
+def test_target_resolving_into_metadata_is_rejected(target, ws_links, elsewhere, monkeypatch, capsys):
+    monkeypatch.setenv("TARGET", target)
+
+    with pytest.raises(SystemExit, match="2"):
+        cli._main(["-D", "id"])
+
+    assert "nocap:" in capsys.readouterr().err
+    assert not list(ws_links.rglob("*.txt"))
+
+
+@pytest.mark.parametrize("argv", [["-D", "id"], ["-n", "x", "true"]])
+def test_target_symlinked_into_metadata_is_rejected(argv, ws_links, elsewhere, monkeypatch, capsys):
+    monkeypatch.setenv("TACMUX_TARGET", "sneaky")
+
+    with pytest.raises(SystemExit, match="2"):
+        cli._main(argv)
+
+    assert "resolves into the reserved .nocap" in capsys.readouterr().err
+    assert not list(ws_links.rglob("*.txt"))
+
+
+def test_target_symlinked_into_metadata_is_rejected_for_readers(ws_links, elsewhere, monkeypatch):
+    monkeypatch.setenv("TACMUX_TARGET", "sneaky")
+
+    with pytest.raises(SystemExit, match="2"):
+        subcommands._cmd_status([])
+
+
+def test_grab_rejects_target_symlinked_into_metadata(ws_links, tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("TACMUX_TARGET", "sneaky")
+    monkeypatch.setenv("TMUX", "1")
+    monkeypatch.setattr(subcommands, "_LAST_FILE", tmp_path / "cache" / "last")
+    monkeypatch.setattr(subcommands, "_tmux_scrollback", lambda: "$ whoami\nroot\n$ cap grab\n")
+
+    with pytest.raises(SystemExit, match="2"):
+        subcommands._cmd_grab(["whoami"])
+
+    assert "resolves into the reserved .nocap" in capsys.readouterr().err
+    assert not list(ws_links.rglob("*.txt"))
+
+
+def test_target_symlink_to_ordinary_directory_still_routes(ws_links, elsewhere, monkeypatch, capsys):
+    monkeypatch.setenv("TARGET", "via")
+
+    with pytest.raises(SystemExit, match="0"):
+        cli._main(["-D", "id"])
+
+    assert capsys.readouterr().out.strip() == str(ws_links.resolve() / "target" / "id.txt")
+
+
+@pytest.fixture
+def looping_workspace(tmp_path):
+    (tmp_path / "wsA").symlink_to("wsB")
+    (tmp_path / "wsB").symlink_to("wsA")
+    return tmp_path / "wsA"
+
+
+@pytest.mark.parametrize("argv", [["-D", "id"], ["-n", "x", "true"]])
+def test_env_workspace_symlink_loop_is_a_clean_error(argv, looping_workspace, elsewhere, monkeypatch, capsys):
+    monkeypatch.setenv("NOCAP_WORKSPACE", str(looping_workspace))
+    monkeypatch.setenv("TARGET", "target")
+
+    with pytest.raises(SystemExit, match="2"):
+        cli._main(argv)
+
+    err = capsys.readouterr().err
+    assert err.startswith("nocap: workspace cannot be resolved (symlink loop?)")
+
+
+def test_config_workspace_symlink_loop_is_a_clean_error(looping_workspace, tmp_path, elsewhere, capsys):
+    config = tmp_path / "config" / "nocap" / "config.toml"
+    config.parent.mkdir(parents=True)
+    config.write_text(f'[capture]\nworkspace = "{looping_workspace}"\n', encoding="utf-8")
+
+    with pytest.raises(SystemExit, match="2"):
+        subcommands._cmd_status([])
+
+    assert capsys.readouterr().err.startswith("nocap: workspace cannot be resolved (symlink loop?)")

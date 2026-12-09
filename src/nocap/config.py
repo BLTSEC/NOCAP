@@ -94,7 +94,15 @@ def load_settings(
         workspace = Path("/workspace")
         workspace_explicit = False
 
-    workspace_path = workspace.resolve(strict=False)
+    try:
+        workspace_path = workspace.resolve(strict=False)
+    except (RuntimeError, OSError) as exc:
+        # Python < 3.13 raises on a symlink loop; 3.13+ returns the path
+        # unresolved and it then fails the workspace existence check.
+        raise ValueError(f"workspace cannot be resolved (symlink loop?): {workspace}") from exc
+    if workspace_path.is_symlink():
+        # Still a link after resolution: a loop on Python 3.13+.
+        raise ValueError(f"workspace cannot be resolved (symlink loop?): {workspace}")
     workspace_config = workspace_path / ".nocap" / "config.toml"
     workspace_data = _read_toml(workspace_config) if workspace_path.is_dir() else {}
     if workspace_config.is_file():
