@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 2.3.2 — 2026-12-09
+
+Closes symlink gaps in the 2.3.1 route validation.
+
+### Fixed
+
+- Routes that resolve into the reserved `.nocap` directory through a symlink
+  are rejected. 2.3.1 checked only the literal path, so a symlink such as
+  `alias -> .nocap` still placed captures where `cap meta sync` skips them.
+- Symlink loops in a target, prefix, or subdirectory produce a normal `nocap:`
+  error from dry run, live capture, and `cap grab`. Previously Python 3.11 and
+  3.12 showed a traceback, and Python 3.13+ accepted the route in a dry run and
+  then crashed during live capture.
+
 ## 2.3.1 — 2026-12-09
 
 Makes routing match the documented fail-closed contract.
