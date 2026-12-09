@@ -21,8 +21,8 @@ NOCAP supports Linux and macOS and requires Python 3.11 or newer, `uv`, and
 pipx 1.12 or newer.
 
 ```bash
-pipx install --backend uv https://github.com/BLTSEC/NOCAP/archive/refs/tags/v2.3.1.zip
-cap --version                            # nocap 2.3.1
+pipx install --backend uv https://github.com/BLTSEC/NOCAP/archive/refs/tags/v2.3.2.zip
+cap --version                            # nocap 2.3.2
 ```
 
 From a clone, run `pipx install --backend uv .`. A pinned installation stays on its selected
@@ -98,7 +98,7 @@ limits each rendered excerpt to 200 lines or 32 KiB. Inspect it before sharing.
 | Capture | Mirrors the live PTY to a `.txt` file created with mode `0600`. |
 | Naming | Unwraps launchers such as `sudo`, `env`, `proxychains`, shell `-c`, `uv run`, and Python modules; collisions get numeric suffixes. |
 | Routing | `-a` routes by effective tool and selected actions for NetExec, Certipy, and Kerbrute. Target precedence is environment `TACMUX_TARGET`, tmux `TACMUX_TARGET`, `TARGET`, then the current directory. |
-| Safety | Explicit workspaces and targets must exist and remain inside the workspace. An explicit workspace with no target, or an invalid target, never falls back to the current directory. Routes cannot pass through a regular file or the reserved `.nocap` directory. |
+| Safety | Explicit workspaces and targets must exist and remain inside the workspace. An explicit workspace with no target, or an invalid target, never falls back to the current directory. Routes cannot pass through a regular file, a symlink loop, or the reserved `.nocap` directory, including through a symlink that resolves there. |
 | Metadata | Stores one private JSON record per capture under `.nocap/records`; there is no database or daemon. |
 | Integrity | Records SHA-256 and file size. Verify with `cap inspect --verify` or `cap meta verify`. |
 | Deletion | Removes the raw file and retains a tombstone, hidden unless `--include-deleted` is used. |
