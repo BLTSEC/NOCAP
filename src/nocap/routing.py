@@ -8,6 +8,8 @@ from pathlib import Path
 
 from nocap.config import Settings, load_settings
 
+_METADATA_DIR = ".nocap"
+
 
 def _safe_relative(value: str, *, label: str) -> Path:
     candidate = Path(value)
@@ -15,6 +17,8 @@ def _safe_relative(value: str, *, label: str) -> Path:
         raise ValueError(f"{label} must be a relative path without '..'")
     if not candidate.parts or any(part in {"", "."} for part in candidate.parts):
         raise ValueError(f"{label} must name a relative path")
+    if any(part.casefold() == _METADATA_DIR for part in candidate.parts):
+        raise ValueError(f"{label} must not route into the reserved {_METADATA_DIR} directory")
     return candidate
 
 
@@ -61,8 +65,9 @@ def _target_value() -> tuple[str, str]:
 def _get_base_dir(settings: Settings | None = None) -> Path | None:
     """Return the active target root, or ``None`` for cwd fallback.
 
-    Explicit target/workspace configuration fails closed. Only the untouched
-    standalone default may fall back to the current directory.
+    Explicit target/workspace configuration fails closed: an explicit workspace
+    without a resolvable target is an error. Only the untouched standalone
+    default may fall back to the current directory.
     """
     settings = settings or load_settings()
     workspace = settings.workspace.expanduser()
@@ -71,6 +76,11 @@ def _get_base_dir(settings: Settings | None = None) -> Path | None:
     if settings.workspace_explicit and not workspace.is_dir():
         raise ValueError(f"configured workspace does not exist: {workspace}")
     if not target:
+        if settings.workspace_explicit:
+            raise ValueError(
+                f"workspace {workspace} is configured but no target is set; "
+                "export TACMUX_TARGET or TARGET, or unset the configured workspace"
+            )
         return None
     if not workspace.is_dir():
         raise ValueError(f"{source} is set but workspace does not exist: {workspace}")
@@ -89,10 +99,23 @@ def _get_output_dir(subdir: str = "", settings: Settings | None = None) -> Path:
     if prefix:
         relative_prefix = _safe_relative(prefix, label="NOCAP_ROUTE_PREFIX")
         base = _contained(base, base / relative_prefix, label="NOCAP_ROUTE_PREFIX")
-    if not subdir or Path(subdir).parts in {(), (".",)}:
-        return base
-    relative = _safe_relative(subdir, label="subdir")
-    return _contained(base, base / relative, label="subdir")
+    if subdir and Path(subdir).parts not in {(), (".",)}:
+        relative = _safe_relative(subdir, label="subdir")
+        base = _contained(base, base / relative, label="subdir")
+    _require_directory_path(base)
+    return base
+
+
+def _require_directory_path(path: Path) -> None:
+    """Reject an output path that cannot be created as a directory.
+
+    Validated here so dry-run, live capture, and grab agree before any write.
+    """
+    for candidate in (path, *path.parents):
+        if candidate.exists():
+            if not candidate.is_dir():
+                raise ValueError(f"capture path component is not a directory: {candidate}")
+            return
 
 
 def _route_label(subdir: str = "") -> str:

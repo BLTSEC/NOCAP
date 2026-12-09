@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+## 2.3.1 — 2026-12-09
+
+Makes routing match the documented fail-closed contract.
+
+### Fixed
+
+- An explicit workspace (`NOCAP_WORKSPACE` or `capture.workspace`) with no
+  resolvable target now fails instead of writing captures to the current
+  directory. Set `TACMUX_TARGET` or `TARGET`, or unset the workspace, to
+  continue. This applies to every command that resolves the active root,
+  including `cap ls`, `cap timeline`, and `cap status`.
+- `NOCAP_ROUTE_PREFIX` and capture subdirectories that cross a regular file are
+  rejected before capture. Previously a dry run reported a destination that a
+  live capture then crashed on.
+- Routes into the reserved `.nocap` directory are rejected. Such captures were
+  skipped by `cap meta sync` during recovery.
+- Dry run, live capture, and `cap grab` share the same route validation.
+
+### Documentation
+
+- The quickstart uses `RHOST` for the scanned host, because exporting `TARGET`
+  changes where NOCAP writes.
+
 ## 2.3.0 — 2026-09-02
 
 ### Added
