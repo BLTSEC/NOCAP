@@ -21,8 +21,8 @@ NOCAP supports Linux and macOS and requires Python 3.11 or newer, `uv`, and
 pipx 1.12 or newer.
 
 ```bash
-pipx install --backend uv https://github.com/BLTSEC/NOCAP/archive/refs/tags/v2.3.0.zip
-cap --version                            # nocap 2.3.0
+pipx install --backend uv https://github.com/BLTSEC/NOCAP/archive/refs/tags/v2.3.1.zip
+cap --version                            # nocap 2.3.1
 ```
 
 From a clone, run `pipx install --backend uv .`. A pinned installation stays on its selected
@@ -46,8 +46,10 @@ cap timeline
 ```
 
 This captures local system information, not proof of access to another host.
-For authorized target work, `cap -a nmap -sV "$TARGET"` routes by the effective
-tool and, where needed, its action:
+For authorized target work, `cap -a nmap -sV "$RHOST"` routes by the effective
+tool and, where needed, its action. `RHOST` here is only the scanned host;
+NOCAP itself reads `TARGET` for routing, so exporting `TARGET` moves captures
+into a workspace target instead of this directory:
 
 ```text
 ~/engagements/example/
@@ -63,9 +65,9 @@ deletion state.
 
 ```bash
 # Capture
-cap -a nmap -sCV "$TARGET"
+cap -a nmap -sCV "$RHOST"
 export KRB5CCNAME="$HOME/tickets/operator.ccache"
-cap -a -n after-creds nxc smb "$TARGET" --use-kcache --shares
+cap -a -n after-creds nxc smb "$RHOST" --use-kcache --shares
 cap -s notes printf '%s\n' 'manual checkpoint'
 cap -D -a sudo -n nmap -Pn dc01       # print the destination only
 cap -- ls -la                          # capture a command named "ls"
@@ -96,7 +98,7 @@ limits each rendered excerpt to 200 lines or 32 KiB. Inspect it before sharing.
 | Capture | Mirrors the live PTY to a `.txt` file created with mode `0600`. |
 | Naming | Unwraps launchers such as `sudo`, `env`, `proxychains`, shell `-c`, `uv run`, and Python modules; collisions get numeric suffixes. |
 | Routing | `-a` routes by effective tool and selected actions for NetExec, Certipy, and Kerbrute. Target precedence is environment `TACMUX_TARGET`, tmux `TACMUX_TARGET`, `TARGET`, then the current directory. |
-| Safety | Explicit workspaces and targets must exist and remain inside the workspace. Invalid targets never fall back to the current directory. |
+| Safety | Explicit workspaces and targets must exist and remain inside the workspace. An explicit workspace with no target, or an invalid target, never falls back to the current directory. Routes cannot pass through a regular file or the reserved `.nocap` directory. |
 | Metadata | Stores one private JSON record per capture under `.nocap/records`; there is no database or daemon. |
 | Integrity | Records SHA-256 and file size. Verify with `cap inspect --verify` or `cap meta verify`. |
 | Deletion | Removes the raw file and retains a tombstone, hidden unless `--include-deleted` is used. |
@@ -144,7 +146,8 @@ bell = false
 `NOCAP_WORKSPACE`, `NOCAP_AUTO`, and `NOCAP_BELL` override the workspace,
 automatic routing, and bell settings. `NOCAP_ROUTE_PREFIX` optionally places
 capture routes below one contained prefix without changing the active metadata
-root; TACMUX uses this for engagement-wide timelines with per-target folders. See
+root. The prefix must be relative, must not cross a regular file, and must not
+use the reserved `.nocap` directory; TACMUX uses this for engagement-wide timelines with per-target folders. See
 [`docs/config.example.toml`](docs/config.example.toml) for routes, aliases, and
 bounded list, search, and review limits.
 
