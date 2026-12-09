@@ -21,8 +21,8 @@ NOCAP supports Linux and macOS and requires Python 3.11 or newer, `uv`, and
 pipx 1.12 or newer.
 
 ```bash
-pipx install --backend uv https://github.com/BLTSEC/NOCAP/archive/refs/tags/v2.3.2.zip
-cap --version                            # nocap 2.3.2
+pipx install --backend uv https://github.com/BLTSEC/NOCAP/archive/refs/tags/v2.3.3.zip
+cap --version                            # nocap 2.3.3
 ```
 
 From a clone, run `pipx install --backend uv .`. A pinned installation stays on its selected

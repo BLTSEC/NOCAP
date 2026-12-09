@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+## 2.3.3 — 2026-12-09
+
+Replaces the per-location route checks with one rule covering the whole route,
+from the workspace to the capture directory.
+
+### Fixed
+
+- A target that resolves into a `.nocap` directory through a symlink is
+  rejected. 2.3.2 checked only below the capture root, so a symlinked target
+  could make `.nocap` the root itself, where `cap meta sync` skips captures.
+- A workspace path that is a symlink loop produces a normal `nocap:` error
+  instead of a traceback on Python 3.11 and 3.12.
+
+### Changed
+
+- Every resolved route component, from the workspace through the target,
+  prefix, and subdirectory, must not be `.nocap`, must be resolvable, and must
+  be a directory if it exists. Dry run, live capture, `cap grab`, and readers
+  such as `cap status` apply the same rule.
+
 ## 2.3.2 — 2026-12-09
 
 Closes symlink gaps in the 2.3.1 route validation.

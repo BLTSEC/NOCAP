@@ -26,7 +26,7 @@ def _resolve(path: Path, *, label: str) -> Path:
     """Resolve symlinks, reporting loops and OS errors as ``ValueError``.
 
     Python < 3.13 raises ``RuntimeError`` on a symlink loop; newer versions
-    return the unresolved path, which ``_require_directory_path`` rejects.
+    return the unresolved path, which ``_check_route`` rejects.
     """
     try:
         return path.resolve(strict=False)
@@ -99,6 +99,7 @@ def _get_base_dir(settings: Settings | None = None) -> Path | None:
 
     relative = _safe_relative(target, label=source)
     resolved = _contained(workspace, workspace / relative, label=source)
+    _check_route(_resolve(workspace, label="workspace"), resolved)
     if not resolved.is_dir():
         raise ValueError(f"{source} target does not exist: {resolved}")
     return resolved
@@ -115,38 +116,37 @@ def _get_output_dir(subdir: str = "", settings: Settings | None = None) -> Path:
     if subdir and Path(subdir).parts not in {(), (".",)}:
         relative = _safe_relative(subdir, label="subdir")
         base = _contained(base, base / relative, label="subdir")
-    _reject_metadata_destination(root, base)
-    _require_directory_path(base)
+    _check_route(root, base)
     return base
 
 
-def _reject_metadata_destination(root: Path, path: Path) -> None:
-    """Reject a resolved destination inside a ``.nocap`` directory.
+def _check_route(anchor: Path, path: Path) -> None:
+    """The single routing rule, applied to every resolved capture path.
 
-    The literal check in ``_safe_relative`` misses symlinks that resolve there;
-    ``cap meta sync`` skips such captures, so they must never be written.
+    ``anchor`` and ``path`` are both fully resolved, ``path`` lies under
+    ``anchor``. Every component between them must:
+
+    - not be a ``.nocap`` directory (``cap meta sync`` skips those captures),
+      however it was reached: literally or through any symlink;
+    - not still be a symlink, which after resolution means it could not be
+      resolved: a loop on Python 3.13+ (older versions raise in ``_resolve``);
+    - be a directory if it already exists, so a later ``mkdir`` succeeds.
+
+    It runs from the workspace to the target root and from the target root to
+    the capture directory, so the whole route is covered and dry run, live
+    capture, and grab reach the same verdict before any write.
     """
-    relative = path.relative_to(root)
-    if any(part.casefold() == _METADATA_DIR for part in relative.parts):
-        raise ValueError(
-            f"capture path resolves into the reserved {_METADATA_DIR} directory: {path}"
-        )
-
-
-def _require_directory_path(path: Path) -> None:
-    """Reject an output path that cannot be created as a directory.
-
-    Validated here so dry-run, live capture, and grab agree before any write.
-    """
-    for candidate in (path, *path.parents):
-        if candidate.is_symlink() and not candidate.exists():
-            # A resolved path still containing a dangling link means resolution
-            # stopped early: a symlink loop on Python 3.13+.
-            raise ValueError(f"capture path cannot be resolved (symlink loop?): {candidate}")
-        if candidate.exists():
-            if not candidate.is_dir():
-                raise ValueError(f"capture path component is not a directory: {candidate}")
-            return
+    current = anchor
+    for part in path.relative_to(anchor).parts:
+        current = current / part
+        if part.casefold() == _METADATA_DIR:
+            raise ValueError(
+                f"capture path resolves into the reserved {_METADATA_DIR} directory: {path}"
+            )
+        if current.is_symlink():
+            raise ValueError(f"capture path cannot be resolved (symlink loop?): {current}")
+        if current.exists() and not current.is_dir():
+            raise ValueError(f"capture path component is not a directory: {current}")
 
 
 def _route_label(subdir: str = "") -> str:
